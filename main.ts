@@ -1,9 +1,12 @@
-// Dip-buying bot for the four xStocks, long only.
+// Dip-buying bot, long only. Of the four xStocks it buys only TSLAX and QQQX; SPYX is used for pacing
+// and NVDAX is never traded (it lost money on the dev window with every rule tried).
 //
 // Idea: pool prices of these tokens overshoot on short, sharp drops and drift back. When TSLAX or QQQX
-// closes 30 bps or more under its close 5 bars earlier, buy half of equity; leave on
-// a take-profit, a stop, or after a maximum holding time. A separate pacing symbol makes small
-// round trips on a fixed schedule so the trade-count guardrail is met whatever the market does.
+// closes 30 bps or more under its close 5 bars earlier, buy half of equity (the 50% weight cap); leave
+// on +200 bps, on -100 bps, or after 480 bars held, whichever comes first. SPYX makes a small 2 USDC
+// round trip every 90 bars so the 20-trade guardrail is met whatever the market does.
+//
+// The thresholds were fitted on one quiet dev window; they are a thin edge, not a tested one.
 //
 // All state is derived from the bars received, in integers, so two runs give identical orders.
 
@@ -18,12 +21,15 @@ interface Config {
   dropBps: number;
   /** Share of equity bought per entry, in bps. */
   sizeBps: number;
+  /** Sell when the position is worth this many bps over its cost at a close. */
   takeBps: number;
+  /** Sell when it is worth this many bps under its cost at a close. */
   stopBps: number;
+  /** Sell after this many bars held. */
   maxHold: number;
   /** Bars to wait after an exit on a symbol before it may be bought again. */
   cooldown: number;
-  /** Pacing symbol, the USDC of each of its round trips, and bars between and during them. */
+  /** Pacing: the symbol, USDC per round trip, bars between buys, and bars each is held. */
   paceSymbol: string;
   paceUsdc: number;
   paceEvery: number;
@@ -58,7 +64,7 @@ await runBars({
     const buys: BuyInput[] = [];
     const fresh = new Set(batch.bars.map((b) => b.symbol));
 
-    // exits
+    // exits: the pacing position leaves after paceHold bars; dip positions on take, stop or max hold
     for (const [symbol, pos] of state.positions) {
       if (!fresh.has(symbol)) continue;
       if (symbol === CFG.paceSymbol && paceBoughtAt >= 0) {

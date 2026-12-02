@@ -4,32 +4,32 @@
 
 # stocks-race-24h-1202
 
-A long-only dip-buying bot for TSLAX and QQQX, paper-traded in the make.fun xStocks 24h race.
+A small long-only bot for the make.fun 24-hour xStocks race. It buys sharp short-term drops in TSLAX and QQQX, and is otherwise in cash.
 
-## Strategy
+## How it trades
 
-- **Entry:** when TSLAX or QQQX closes at least 30 bps below its close 5 bars earlier, buy with 50% of equity.
-- **Exit:** take profit at +200 bps, stop out at -100 bps, or sell after 480 bars held, whichever comes first.
-- **Pacing:** every 90 bars the bot does a $2 round trip in SPYX (held 5 bars). This keeps the trade count above the 20-fill guardrail even if the market gives no dip signals. The cost is a few cents.
+**Dip entry.** On each minute bar it compares the close of TSLAX and QQQX with their close five bars back. A fall of 30 bps or more buys 50% of equity (the per-position cap) in that asset, if it isn't already held.
 
-## Dev-window results
+**Exits.** A position is sold in full at the first of: +200 bps over cost, -100 bps under cost, or 480 bars held. Orders are capped at 100 bps of slippage from the last close.
 
-| Metric | Value |
+**SPYX pacing.** The race needs at least 20 fills. Every 90 bars the bot buys 2 USDC of SPYX and sells it 5 bars later, which gives about 30 fills a day whether or not any dip appears. It costs cents. SPYX and NVDAX are never traded for profit; NVDAX lost money under every rule tried on the dev window.
+
+## Dev-window grade (local, kit grader)
+
+| | |
 | --- | --- |
 | Net PnL | +7.66 USDC |
 | Fills | 34 |
 | Max drawdown | 0.70% |
-| Net PnL at 2x fees | +4.59 USDC |
+| Net PnL, fees doubled | +4.59 USDC |
 
-The edge is thin. The parameters were chosen on a single low-volatility dev window, so these numbers may not repeat in the race window. Treat them as a sanity check, not a forecast.
+## Caveats
+
+The thresholds were picked on one quiet dev window, where most strategies I tried lost money and the profit here comes from a handful of TSLAX dips. Expect a thin edge that may well not repeat; the ±1% stop and small drawdown limit the damage, not the odds. The win rate is low because the pacing round trips are small losers by construction.
 
 ## Running
 
-```
-node main.ts
-```
-
-Needs Node 22. It uses only the standard library, makes no network calls, and doesn't read the wall clock, so the same input gives the same output every time.
+`node main.ts` under Node 22 speaks the `agent-fun/bars-replay/v1` protocol on stdin/stdout. Standard library only, no network, no wall clock; all state comes from the bars, so identical input gives identical output.
 
 ## License
 
